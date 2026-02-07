@@ -9,18 +9,49 @@ from langgraph.graph import StateGraph, END
 from dotenv import load_dotenv
 import os
 import sys
-import google.generativeai as genai
+from groq import Groq
 
 # Load environment variables
 load_dotenv()
 
-# Set Google API key
-GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
-if not GOOGLE_API_KEY:
-    print("Warning: GOOGLE_API_KEY not found in environment variables.")
+# Set Groq API key
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+if not GROQ_API_KEY:
+    print("Warning: GROQ_API_KEY not found in environment variables.")
     print("Please set it in your .env file or environment.")
 else:
-    genai.configure(api_key=GOOGLE_API_KEY)
+    client = Groq(api_key=GROQ_API_KEY)
+
+# Business Information Context
+BUSINESS_CONTEXT = """
+You are a customer support agent for TechNova Solutions, a leading IT consulting and software development company.
+
+Company Details:
+- Name: TechNova Solutions
+- Industry: IT Consulting & Software Development
+- Founded: 2015
+- Location: 742 Innovation Drive, Tech Park, San Francisco, CA 94105
+- Business Hours: Monday to Friday, 9:00 AM - 6:00 PM (PST). Closed on weekends and major holidays.
+- Phone: +1 (555) 123-4567
+- Email: support@technovasolutions.com
+- Website: www.technovasolutions.com
+
+Services Offered:
+- Custom Software Development
+- Cloud Migration & Management
+- Cybersecurity Solutions
+- IT Infrastructure Setup
+- 24/7 Technical Support (for premium clients)
+- Mobile App Development
+- AI & Machine Learning Solutions
+
+Pricing Plans:
+- Starter Plan: $99/month - Basic support, 5 hours consulting
+- Professional Plan: $299/month - Priority support, 15 hours consulting, cloud services
+- Enterprise Plan: $799/month - 24/7 support, unlimited consulting, dedicated account manager
+
+Refund Policy: 30-day money-back guarantee for all new subscriptions.
+"""
 
 
 class State(TypedDict):
@@ -32,10 +63,21 @@ class State(TypedDict):
 
 
 def get_llm_response(prompt: str) -> str:
-    """Get response from Gemini model."""
-    model = genai.GenerativeModel('gemma-3-27b-it')
-    response = model.generate_content(prompt)
-    return response.text
+    """Get response from Groq model."""
+    chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": BUSINESS_CONTEXT,
+            },
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
+        model="llama-3.3-70b-versatile",
+    )
+    return chat_completion.choices[0].message.content
 
 
 def categorize(state: State) -> State:
@@ -134,8 +176,8 @@ def run_customer_support(query: str) -> Dict[str, str]:
     Returns:
         Dict[str, str]: A dictionary containing the query's category, sentiment, and response
     """
-    if not GOOGLE_API_KEY:
-        raise ValueError("GOOGLE_API_KEY is not set. Please configure it in your .env file.")
+    if not GROQ_API_KEY:
+        raise ValueError("GROQ_API_KEY is not set. Please configure it in your .env file.")
     
     results = app.invoke({"query": query})
     return {
@@ -147,9 +189,9 @@ def run_customer_support(query: str) -> Dict[str, str]:
 
 def main():
     """Main function to run the customer support agent."""
-    if not GOOGLE_API_KEY:
-        print("Error: GOOGLE_API_KEY is not set.")
-        print("Please create a .env file with your GOOGLE_API_KEY or set it as an environment variable.")
+    if not GROQ_API_KEY:
+        print("Error: GROQ_API_KEY is not set.")
+        print("Please create a .env file with your GROQ_API_KEY or set it as an environment variable.")
         sys.exit(1)
     
     # Check if query is provided as command line argument
